@@ -12,7 +12,10 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # macos-latest (arm64) stayed queued and was cancelled after 15 minutes
+    # ("not acquired by Runner of type hosted"). Use the Intel macOS 15
+    # runner, which has separate capacity and still ships Xcode for arm64e.
+    runs-on: macos-15-intel
     steps:
       - name: Check out
         uses: actions/checkout@v4
