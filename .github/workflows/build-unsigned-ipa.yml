@@ -12,24 +12,46 @@ on:
 
 jobs:
   build:
-    # Hosted macOS capacity is constrained: macos-latest (arm64),
-    # macos-15 and macos-15-intel were all cancelled after 15 minutes with
-    # "The job was not acquired by Runner of type hosted". macos-14 is not a
-    # supported hosted configuration on this account ("macos-14-arm64-us-default
-    # is not supported"). Try the supported macOS labels in parallel; whichever
-    # acquires a runner builds the IPA.
+    # The vendored Terminus sources require the iOS 26 SDK
+    # (HOST_VM_INFO64_COUNT == 0x68), so macOS 15's Xcode 16 / iOS 18.5 SDK
+    # cannot compile them. Hosted macOS capacity is also constrained; try the
+    # supported macOS 26 labels in parallel, whichever acquires a runner builds.
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix:
-        runner: [macos-15-intel, macos-15, macos-26, macos-26-intel]
+        runner: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Show Xcode
-        run: xcodebuild -version
+      - name: Select newest Xcode
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app || true
+          best_app=""
+          best_ver=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app" ] || continue
+            ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+              "$app/Contents/Info.plist" 2>/dev/null || echo 0)"
+            if [ -z "$best_ver" ]; then
+              best_app="$app"; best_ver="$ver"; continue
+            fi
+            highest="$(printf '%s\n%s\n' "$best_ver" "$ver" | \
+              sort -t. -k1,1n -k2,2n -k3,3n | tail -n1)"
+            if [ "$highest" = "$ver" ]; then
+              best_app="$app"; best_ver="$ver"
+            fi
+          done
+          if [ -n "$best_app" ]; then
+            sudo xcode-select -s "$best_app/Contents/Developer"
+          fi
+          xcode-select -p
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Build arm64e app without signing
         run: |
@@ -45,6 +67,8 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
+            GCC_OPTIMIZATION_LEVEL=0 \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
             SYMROOT="$PWD/build" \
             OBJROOT="$PWD/build/obj" \
             build
