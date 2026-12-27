@@ -9,8 +9,10 @@ an individual flag on or off without disturbing the rest of its domain.
 > **26.0–26.0.1** on arm64e iPhones and iPads, excluding A19/A19 Pro and M5
 > devices) and adds a Terminus path for **iOS 27.0–27.2.1** (24A/24B builds).
 > Terminus validates the running machine/build against its exact-build
-> kernelcache and bundled profiles, including a local `iPhone18,1` profile for
-> 24B119/24B156. Unsupported layouts fail closed before any kernel write.
+> kernelcache and bundled profiles, including local `iPhone18,1` profiles for
+> 24B119/24B156 and a candidate `iPhone12,1` / `24A446` profile (derived from
+> the exact kernelcache and not yet device-verified). Unsupported layouts fail
+> closed before any kernel write.
 
 This is research software for a device you own and are authorized to test.
 Feature flags are private, undocumented, and sometimes unfinished.
@@ -122,6 +124,20 @@ xcodegen generate
 Signing is disabled in the project definition, so you will need to reapply your
 local signing settings after regeneration.
 
+### Building without a Mac
+
+The checked-in GitHub Actions workflow
+(`.github/workflows/build-unsigned-ipa.yml`) builds an unsigned arm64e IPA on a
+hosted macOS runner. Push the patched branch to a fork, open **Actions**, select
+**Build unsigned IPA**, and choose **Run workflow**. Download the
+`FlagFlipper-unsigned-ipa` artifact when it finishes.
+
+The artifact is unsigned and will not install by itself. Re-sign it on Windows
+with Sideloadly, AltStore, Feather, or whatever signing method you already use
+for lara-f2. Free Apple ID signing keeps Apple's usual app-limit and expiry
+restrictions. A rented cloud Mac works too; the same `xcodebuild` command from
+the workflow produces the `.app` bundle there.
+
 ## Using the app
 
 1. Open FlagFlipper and tap **Prepare Access**.
@@ -150,7 +166,10 @@ M-series iPads.
 
 - Terminus only admits iOS 27.0–27.2.1 / 24A–24B builds and validates the exact
   machine/build geometry against the downloaded kernelcache. Unlisted or
-  unrecognized layouts fail closed before any kernel write.
+  unrecognized layouts fail closed before any kernel write. The bundled
+  `iPhone12,1` / `24A446` row is a candidate: its addresses and carrier
+  geometry come from the exact 24A446 kernelcache and match the signed lara-f2
+  profile, but it still needs an on-device Prepare Access and read/write probe.
 - The ANE parser bug is fixed in iOS 27.3 beta 1, so iOS 27.3 and later are not
   admitted.
 - The first preparation on a build may download its exact kernelcache from

@@ -124,8 +124,11 @@ static BOOL KRWNeedsH12CloneTransport(void) {
 
 static BOOL KRWNeedsLegacyMPSDialectVersion(void) {
     // 24A446's ANE compiler ships the MPS dialect at 1.3.13; the pinned
-    // envelope was emitted against 1.3.14 and is rejected as too new.
-    return [KRWSysctlString("hw.machine") isEqualToString:@"iPhone12,8"] &&
+    // envelope was emitted against 1.3.14 and is rejected as too new.  The
+    // workaround is inert on the direct route, and covers a 24A446 A13
+    // device that only reaches the clone compiler through the error-57
+    // fallback in loadModelData:.
+    return [KRWSysctlString("hw.machine") hasPrefix:@"iPhone12,"] &&
         [KRWSysctlString("kern.osversion") isEqualToString:@"24A446"];
 }
 
@@ -451,6 +454,7 @@ static BOOL KRWDirectLoadClonedModel(
     unsigned int _qos;
     NSUInteger _sequence;
     BOOL _useH12CloneTransport;
+    BOOL _cloneFallbackTried;
     BOOL _stopReadRetriesAfterObservedStore;
     BOOL _started;
 }
@@ -1231,6 +1235,38 @@ static BOOL KRWDirectLoadClonedModel(
                     (unsigned long)(attempt + 1),
                     (unsigned int)(KRWLoadRetryDelayUS / 1000)]);
                 usleep(KRWLoadRetryDelayUS);
+            }
+            // "Program load failed - operation not permitted (check
+            // entitlements)", code 57, is aned refusing a precompiled model
+            // handed over directly.  It was reported on other
+            // AppleH11ANEInterface devices, so an A13 target kept on the
+            // direct route (iPhone12,1/24A446) should switch this session to
+            // the compiler-clone route once and repeat the load rather than
+            // fail every carrier.  Nothing has been loaded at this point.
+            if (!loaded && !caught && !_cloneFallbackTried &&
+                [loadError.domain isEqualToString:
+                    @"com.apple.appleneuralengine"] &&
+                loadError.code == 57) {
+                _cloneFallbackTried = YES;
+                if ([(id)_modelClass respondsToSelector:
+                        NSSelectorFromString(@"modelAtURL:key:mpsConstants:")] &&
+                    [_client respondsToSelector:NSSelectorFromString(
+                        @"compileModel:options:qos:error:")] &&
+                    [_client respondsToSelector:NSSelectorFromString(
+                        @"connectionForLoadingModel:options:")] &&
+                    KRWH12CloneMLIR()) {
+                    KRWAppendLoadJournal([NSString stringWithFormat:
+                        @"TRANSPORT_SWITCH seq=%lu tag=%@ reason=error-57 "
+                        @"mode=compiler-clone", (unsigned long)_sequence, tag]);
+                    for (id object in @[url, model, options, data]) {
+                        KRWRemoveHeldObject(_heldObjects, object);
+                    }
+                    [[NSFileManager defaultManager] removeItemAtURL:url
+                                                               error:nil];
+                    _useH12CloneTransport = YES;
+                    return [self loadH12ClonedModelData:data tag:tag
+                                                 error:error];
+                }
             }
             uint64_t loadEnded = mach_continuous_time();
             static mach_timebase_info_data_t timebase;

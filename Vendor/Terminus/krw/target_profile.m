@@ -71,6 +71,79 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroMapCount = 1,
     },
     {
+        // iPhone 11 (n104ap) on 27.0.1.  Candidate row: every address and
+        // the H12 carrier geometry below are derived from the exact 24A446
+        // kernelcache (UUID B34FA6EE-3862-30B8-BFEB-0E0C25B9D326, SHA-256
+        // 813be26ab6bd1d8de211904eca413a1a2ebf79989f90c33a48ff0f2fcff99036)
+        // by the vendored KPF, and independently match the signed lara-f2
+        // iPhone12,1/24A446 profile.  The row has not yet been probed
+        // on-device through FlagFlipper, so keep it marked candidate until
+        // Prepare Access completes and a read/write probe passes.
+        .identifier = "iphone12,1-24A446",
+        .machine = "iPhone12,1",
+        .build = "24A446",
+        .capabilities = KRWCapabilityBootKCRead |
+            KRWCapabilityBootKCWrite |
+            KRWCapabilityUnalignedBufferIO |
+            KRWCapabilityExactRelayRestore |
+            KRWCapabilityTransientZeroWrite |
+            KRWCapabilityArbitraryMappedRead |
+            KRWCapabilityArbitraryMappedWrite |
+            KRWCapabilityCrossQwordIO |
+            KRWCapabilityCrossPageIO |
+            KRWCapabilityNeighborPreserving |
+            KRWCapabilityPersistentLifecycle,
+        .staticKernelBase = 0xfffffff00700c000ULL,
+        .imageSize = 0x3fa8000ULL,
+        .traceRingBase = 0xfffffff00af72680ULL,
+        .traceRingCounter = 0xfffffff00af8a680ULL,
+        .scratchBase = 0xfffffff00ad5d000ULL,
+        .scratchSize = 0x3000ULL,
+        .textExecBase = 0xfffffff00a168000ULL,
+        .textExecProbeSize = 0x100000ULL,
+        .hostVMInfo64ControlBase = 0xfffffff00ac900f0ULL,
+        .hostVMInfo64DataBase = 0xfffffff00ad1d650ULL,
+        .hostVMInfo64Size = 0x1a0,
+        .bulkReadControlBase = 0xfffffff00ac901e0ULL,
+        .bulkReadDataBase = 0xfffffff00ad1d8ecULL,
+        .bulkReadFlavor = 3,
+        .bulkReadCount = 4,
+        .bulkReadAckControlBase = 0xfffffff00ac90118ULL,
+        .bulkReadAckDataBase = 0xfffffff00ad1d7f0ULL,
+        .bulkReadAckFlavor = 5,
+        .bulkReadAckCount = 12,
+        // The 24A446 H11 consumer keeps the result object in saved x26
+        // (planes 237/238), reads the post-parser {aux, envelope} pair at
+        // procedure+0x2710, and reloads the caller procedure from
+        // main-sp+0xd8 (planes 163/164).  The write-max accumulator is x24
+        // at planes 93/94.  Do not reuse the 24B156 H12 geometry here.
+        .readPostObjectLinkOffset = 0x2710,
+        .readSinkLowPlane = 237,
+        .readSinkHighPlane = 238,
+        .hwxCPUSubtype = 3,
+        .readTemplate = "read_h12_template",
+        .readTemplateSize = 65536,
+        .readTemplateSHA256 =
+            "d877368e572f5f2fb95f4a4597ad199b2cae84e4f7d574418e3272fc045bd20b",
+        .writeTemplate = "write_max_template",
+        .writeTemplateSize = 81920,
+        .writeTemplateSHA256 =
+            "e42142a4703dc6f575eda8ce3b3044a77a4b35b51b22a731455c3585d188e280",
+        .writeLowPlane = 93,
+        .writeHighPlane = 94,
+        .exactBindVectorOffset = 0x160,
+        .exactWriteTemplate = "write_exact6_template",
+        .exactWriteTemplateSize = 81920,
+        .exactWriteTemplateSHA256 =
+            "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
+        .zeroTemplate = "zero_h12_template",
+        .zeroTemplateSize = 65536,
+        .zeroTemplateSHA256 =
+            "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
+        .zeroMapCount = 1,
+        .callerProcedureLowPlane = 163,
+    },
+    {
         .identifier = "iphone12,1-24B156",
         .machine = "iPhone12,1",
         .build = "24B156",

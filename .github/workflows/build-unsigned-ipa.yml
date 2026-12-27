@@ -1,0 +1,57 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "App/**"
+      - "Vendor/**"
+      - "FlagFlipper.xcodeproj/**"
+      - "project.yml"
+      - ".github/workflows/build-unsigned-ipa.yml"
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Build arm64e app without signing
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project FlagFlipper.xcodeproj \
+            -target FlagFlipper \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64e \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            SYMROOT="$PWD/build" \
+            OBJROOT="$PWD/build/obj" \
+            build
+
+          APP="$(find "$PWD/build" -type d -name 'FlagFlipper.app' -print -quit)"
+          test -n "$APP"
+          test -x "$APP/FlagFlipper"
+          test -f "$APP/Frameworks/libxpf.dylib"
+
+          rm -rf Payload
+          mkdir -p Payload
+          ditto "$APP" Payload/FlagFlipper.app
+          ditto -c -k --sequesterRsrc --keepParent Payload FlagFlipper-unsigned.ipa
+          ls -lh FlagFlipper-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlagFlipper-unsigned-ipa
+          path: FlagFlipper-unsigned.ipa
+          if-no-files-found: error
